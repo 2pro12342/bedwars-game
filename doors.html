@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doors</title>
+  <style>
+    :root{
+      --bg:#05070d;
+      --panel:rgba(8,11,18,.82);
+      --panel2:rgba(17,22,34,.88);
+      --line:rgba(255,255,255,.12);
+      --text:#e9edf7;
+      --muted:#97a4c2;
+      --accent:#c9a46d;
+      --danger:#ef5f71;
+      --good:#8ce2a8;
+      --shadow:0 18px 60px rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--text);font-family:Inter,system-ui,Segoe UI,Arial,sans-serif}
+    canvas{display:block}
+    #game{position:fixed;inset:0}
+    .screen,.overlay,.hud,.titleFX{position:fixed;inset:0;pointer-events:none}
+    .panel{background:linear-gradient(180deg,rgba(18,23,36,.92),rgba(8,11,18,.92));border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);backdrop-filter: blur(12px)}
+    button,input,select{font:inherit}
+    button{pointer-events:auto;border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,#1f2940,#121827);color:#fff;padding:12px 16px;border-radius:14px;cursor:pointer;transition:.18s transform,.18s filter,.18s background}
+    button:hover{transform:translateY(-1px);filter:brightness(1.06)}
+    button.secondary{background:linear-gradient(180deg,#17202f,#0c1018);color:#d7dfef}
+    button.gold{background:linear-gradient(180deg,#e7c38e,#a77a3f);color:#1d1407;border:none}
+    button.danger{background:linear-gradient(180deg,#ff8da0,#a43248);border:none}
+    .hidden{display:none !important}
+    #menuWrap{display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:auto}
+    #menu{
+      width:min(1140px,96vw);
+      min-height:min(760px,92vh);
+      display:grid;
+      grid-template-columns:340px 1fr;
+      gap:18px;
+      padding:18px;
+    }
+    .sidebar{padding:18px;display:flex;flex-direction:column;gap:14px}
+    .brand{padding:16px;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line)}
+    .brand h1{margin:0;font-size:44px;letter-spacing:.03em}
+    .brand p{margin:6px 0 0;color:var(--muted)}
+    .bigBtn{width:100%;padding:16px 18px;font-weight:700;border-radius:18px}
+    .tabList{display:grid;gap:10px}
+    .sub{font-size:13px;color:var(--muted)}
+    .content{padding:18px;display:flex;flex-direction:column;gap:18px;min-width:0}
+    .hero{position:relative;overflow:hidden;padding:22px 22px 24px;min-height:250px}
+    .hero::before{content:"";position:absolute;inset:-30%;background:
+      radial-gradient(circle at 20% 35%, rgba(224,198,138,.22), transparent 18%),
+      radial-gradient(circle at 75% 25%, rgba(155,115,255,.14), transparent 18%),
+      radial-gradient(circle at 52% 65%, rgba(85,174,255,.1), transparent 18%),
+      linear-gradient(180deg, rgba(255,255,255,.05), transparent 55%);
+      filter:blur(12px)}
+    .hero>*{position:relative}
+    .hero h2{margin:0 0 10px;font-size:34px}
+    .hero p{margin:0;color:#d8dfef;max-width:700px;line-height:1.45}
+    .heroRow,.grid2,.grid3{display:grid;gap:14px}
+    .heroRow{grid-template-columns:1.15fr .85fr;margin-top:14px}
+    .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .card{padding:16px;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.025));border:1px solid var(--line);min-width:0}
+    .card h3,.card h4{margin:0 0 10px}
+    .muted{color:var(--muted)}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:13px}
+    .npcList,.shopGrid,.achievementGrid,.skinGrid,.itemGrid,.statsGrid{display:grid;gap:10px}
+    .npcList{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .shopGrid,.skinGrid,.achievementGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .itemGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .statsGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .npc,.shopItem,.ach,.skin,.itm,.stat{padding:12px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+    .price{color:#f2d59c;font-weight:700}
+    .small{font-size:12px}
+    label.row, .optRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+    input[type="range"]{width:180px}
+    select,input[type="text"],input[type="number"]{background:#0d1320;color:#fff;border:1px solid rgba(255,255,255,.12);padding:10px 12px;border-radius:12px}
+    #hudWrap{display:flex;justify-content:space-between;align-items:flex-start;padding:14px}
+    #topHud,#bottomHud{display:flex;gap:10px;flex-wrap:wrap;max-width:100%}
+    #bottomHud{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);align-items:center;justify-content:center}
+    .hudBox{background:rgba(8,11,18,.76);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 13px;backdrop-filter: blur(10px)}
+    .slot{min-width:102px;text-align:center}
+    #crosshair{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(255,255,255,.7);box-shadow:0 0 12px rgba(255,255,255,.15)}
+    #prompt{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(8,11,18,.84);border:1px solid rgba(255,255,255,.12);padding:12px 16px;border-radius:14px;min-width:280px;text-align:center;backdrop-filter: blur(10px)}
+    #message{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:12px 16px;border-radius:14px;background:rgba(8,11,18,.84);border:1px solid rgba(255,255,255,.12);backdrop-filter: blur(10px);max-width:min(80vw,700px);text-align:center}
+    #guidingLight{position:absolute;right:16px;bottom:16px;max-width:300px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(194,226,255,.18),rgba(111,175,255,.08));border:1px solid rgba(170,220,255,.3);backdrop-filter: blur(10px)}
+    .centerOverlay{display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto}
+    #shopOverlay .modal,#deathOverlay .modal,#keypadOverlay .modal,#noteOverlay .modal,#endingOverlay .modal,#pauseOverlay .modal{width:min(900px,96vw);padding:18px}
+    .modalHeader{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}
+    .modalHeader h2{margin:0}
+    .shopItems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .preItem{padding:14px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+    .flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .right{margin-left:auto}
+    .jumpscare,.fade,.hurt,.eyesFx,.seekFx{position:fixed;inset:0;opacity:0;pointer-events:none;transition:opacity .18s linear}
+    .jumpscare{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at center, rgba(255,255,255,.18), rgba(0,0,0,.94) 40%)}
+    .jumpscare .face{font-size:min(46vw,300px);filter:drop-shadow(0 0 35px rgba(255,255,255,.22))}
+    .fade{background:#000;transition:opacity .5s}
+    .hurt{background:radial-gradient(circle at center, transparent 15%, rgba(255,0,35,.18) 50%, rgba(120,0,0,.54) 100%)}
+    .eyesFx{background:radial-gradient(circle at center, rgba(255,0,0,.12), rgba(0,0,0,.2) 40%, transparent 60%)}
+    .seekFx{background:radial-gradient(circle at 50% 100%, rgba(88,145,255,.22), transparent 45%)}
+    .show{opacity:1 !important}
+    #keypadGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+    .keyBtn{padding:16px;font-size:22px;font-weight:700}
+    #notePaper{padding:18px;border-radius:18px;background:linear-gradient(180deg,#e9dcc0,#d7c49f);color:#2d2109;border:1px solid rgba(0,0,0,.15)}
+    .badge{display:inline-flex;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:12px}
+    .centerText{text-align:center}
+    .bigStat{font-size:36px;font-weight:800}
+    #tips{font-size:13px;color:#cdd7ed}
+    .credits{font-size:13px;color:#b6c4e7;line-height:1.55}
+    @media (max-width: 980px){
+      #menu{grid-template-columns:1fr}
+      .heroRow,.grid2,.grid3,.npcList,.shopGrid,.skinGrid,.achievementGrid,.itemGrid,.statsGrid,.shopItems{grid-template-columns:1fr}
+      input[type="range"]{width:120px}
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+
+  <div class="titleFX"></div>
+
+  <div id="menuWrap" class="screen">
+    <div id="menu" class="panel">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="pill">Hotel+ fan prototype • single file • Three.js</div>
+          <h1>Doors</h1>
+          <p>Lobby, elevator, pre-run shop, tutorial key room, generated hotel rooms, greenhouse, library, electrical room, deaths, knobs, skins, and more.</p>
+        </div>
+        <button id="playBtn" class="bigBtn gold">Enter Elevator</button>
+        <div class="tabList">
+          <button class="secondary" data-page="home">Home</button>
+          <button class="secondary" data-page="shop">Lobby Shop</button>
+          <button class="secondary" data-page="settings">Settings</button>
+          <button class="secondary" data-page="achievements">Achievements</button>
+          <button class="secondary" data-page="credits">Credits</button>
+        </div>
+        <div class="card">
+          <h3>Your Save</h3>
+          <div class="sub">Persistent knobs, skins, options, and achievements are stored locally in your browser.</div>
+          <div class="flex" style="margin-top:10px">
+            <span class="pill">Knobs: <b id="menuKnobs">0</b></span>
+            <span class="pill">Skin: <b id="menuSkin">Classic</b></span>
+          </div>
+        </div>
+      </aside>
+      <main class="content">
+        <section id="page-home" class="page">
+          <div class="hero panel">
+            <h2>Hotel+ only</h2>
+            <p>This single-file version focuses on the first floor through the Hotel+ era: lobby NPCs, a pre-run shop, the key tutorial, generated hotel rooms, Eyes, Rush, Ambush, Halt-like pressure, the library, Seek chase, greenhouse, the final electrical room, and a replayable death loop.</p>
+            <div class="heroRow">
+              <div class="card">
+                <h3>Core features</h3>
+                <div class="itemGrid">
+                  <div class="itm"><b>First person</b><div class="small muted">WASD + mouse</div></div>
+                  <div class="itm"><b>Crouch</b><div class="small muted">C / Ctrl</div></div>
+                  <div class="itm"><b>No jump</b><div class="small muted">Just like the vibe</div></div>
+                  <div class="itm"><b>Guiding Light</b><div class="small muted">Hints and rescue trail</div></div>
+                  <div class="itm"><b>Inventory</b><div class="small muted">1-4 hotkeys</div></div>
+                  <div class="itm"><b>Shop</b><div class="small muted">Buy with knobs</div></div>
+                  <div class="itm"><b>Entities</b><div class="small muted">Several stylized events</div></div>
+                  <div class="itm"><b>Death screen</b><div class="small muted">Play again / lobby</div></div>
+                </div>
+              </div>
+              <div class="card">
+                <h3>Lobby friends</h3>
+                <div class="npcList">
+                  <div class="npc"><b>Jeff</b><div class="small muted">Greets you in the shop card.</div></div>
+                  <div class="npc"><b>El Goblino</b><div class="small muted">Mentions tips and jokes.</div></div>
+                  <div class="npc"><b>Bob</b><div class="small muted">A very chill roommate.</div></div>
+                  <div class="npc"><b>Guiding Light</b><div class="small muted">Helps when you are stuck.</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid3">
+            <div class="card">
+              <h3>Special rooms</h3>
+              <div class="sub">Room 1 tutorial key • Room 50 library • Room 70 Seek chase • Rooms 90-99 greenhouse • Room 100 electrical</div>
+            </div>
+            <div class="card">
+              <h3>Stylized entities</h3>
+              <div class="sub">Rush, Ambush, Screech, Timothy, Eyes, Seek, Figure, Dupe, Halt pressure, Shadow, Jack, Glitch, Void, and a few surprise events.</div>
+            </div>
+            <div class="card">
+              <h3>Made for one file</h3>
+              <div class="sub">No external textures or audio assets needed. Visuals use simple geometry, canvas labels, and synthesized WebAudio tones.</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-shop" class="page hidden">
+          <div class="grid2">
+            <div class="card">
+              <h3>Skins</h3>
+              <div id="skinGrid" class="skinGrid"></div>
+            </div>
+            <div class="card">
+              <h3>Lobby shop tips</h3>
+              <div class="shopGrid">
+                <div class="shopItem"><b>Jeff's hint</b><div class="small muted">Lighters help against dark rooms and Screech.</div></div>
+                <div class="shopItem"><b>El Goblino's hint</b><div class="small muted">Closets save you from Rush and sometimes Ambush.</div></div>
+                <div class="shopItem"><b>Bob's hint</b><div class="small muted">Crouch near Figure unless you want a bad time.</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-settings" class="page hidden">
+          <div class="grid2">
+            <div class="card">
+              <h3>Gameplay</h3>
+              <label class="row">Mouse sensitivity <input id="sensSlider" type="range" min="0.001" max="0.008" step="0.0005" /></label>
+              <label class="row">Master volume <input id="volSlider" type="range" min="0" max="1" step="0.05" /></label>
+              <label class="row">Reduced jumpscare flash <input id="reduceFlash" type="checkbox" /></label>
+              <label class="row">Guiding Light hints <input id="glHints" type="checkbox" /></label>
+            </div>
+            <div class="card">
+              <h3>Graphics</h3>
+              <label class="row">Fog quality
+                <select id="gfxSelect">
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              <label class="row">Reset save <button id="resetSave" class="danger">Reset</button></label>
+              <div class="sub">This deletes local knobs, skins, settings, and achievements.</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-achievements" class="page hidden">
+          <div id="achievementGrid" class="achievementGrid"></div>
+        </section>
+
+        <section id="page-credits" class="page hidden">
+          <div class="card">
+            <h3>Credits</h3>
+            <div class="credits">
+              <b>By 2pro12342</b><br>
+              Powered by HTML, CSS, JS, Three.js, canvas labels, and WebAudio.<br><br>
+              This is an original single-file fan prototype inspired by the “spooky hotel run” style. It uses simple generated shapes, placeholder effects, and custom logic instead of copied art or proprietary assets.
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="hud" class="hud hidden">
+    <div id="hudWrap">
+      <div id="topHud">
+        <div class="hudBox">Room: <b id="roomLabel">0</b></div>
+        <div class="hudBox">Health: <b id="healthLabel">100</b></div>
+        <div class="hudBox">Knobs: <b id="knobLabel">0</b></div>
+        <div class="hudBox">Battery: <b id="batteryLabel">100</b></div>
+      </div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="message" class="hidden"></div>
+    <div id="guidingLight" class="hidden"></div>
+    <div id="bottomHud"></div>
+  </div>
+
+  <div id="shopOverlay" class="overlay hidden centerOverlay">
+    <div class="modal panel">
+      <div class="modalHeader">
+        <div>
+          <h2>Pre-Run Shop</h2>
+          <div class="muted">Buy items before the elevator opens. Jeff says good luck.</div>
+        </div>
+        <div class="pill">Knobs: <b id="shopKnobs">0</b></div>
+      </div>
+      <div class="shopItems" id="preRunItems"></div>
+      <div class="flex" style="margin-top:14px">
+        <button id="startRunBtn" class="gold">Open Elevator</button>
+        <span class="muted">Use mouse to look after the run starts. Press Esc for pause.</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="keypadOverlay" class="overlay hidden centerOverlay">
+    <div class="modal panel">
+      <div class="modalHeader"><h2>Library Keypad</h2><div class="muted">Enter the paper code.</div></div>
+      <div id="keypadDisplay" class="panel centerText" style="padding:18px;font-size:32px">----</div>
+      <div id="keypadGrid"></div>
+      <div class="flex" style="margin-top:14px">
+        <button id="keypadClear" class="secondary">Clear</button>
+        <button id="keypadEnter" class="gold">Enter</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="noteOverlay" class="overlay hidden centerOverlay">
+    <div class="modal panel">
+      <div class="modalHeader"><h2>Paper</h2><button id="closeNote" class="secondary">Close</button></div>
+      <div id="notePaper"></div>
+    </div>
+  </div>
+
+  <div id="pauseOverlay" class="overlay hidden centerOverlay">
+    <div class="modal panel">
+      <div class="modalHeader"><h2>Paused</h2><div class="muted">Doors</div></div>
+      <div class="grid2">
+        <button id="resumeBtn" class="gold">Resume</button>
+        <button id="pauseLobbyBtn" class="secondary">Back To Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deathOverlay" class="overlay hidden centerOverlay">
+    <div class="modal panel">
+      <div class="modalHeader"><h2 id="deathTitle">You Died</h2><div class="muted" id="deathBy">Unknown</div></div>
+      <div class="statsGrid">
+        <div class="stat centerText"><div class="bigStat" id="deathRoom">0</div><div class="small muted">Room</div></div>
+        <div class="stat centerText"><div class="bigStat" id="deathKnobs">0</div><div class="small muted">Knobs Earned</div></div>
+        <div class="stat centerText"><div class="bigStat" id="deathMulti">x1.0</div><div class="small muted">Multiplier</div></div>
+        <div class="stat centerText"><div class="bigStat" id="deathHealth">0</div><div class="small muted">Health Left</div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Guiding Light</h3>
+        <div id="deathTip" class="muted">Try again.</div>
+      </div>
+      <div class="grid2" style="margin-top:14px">
+        <button id="playAgainBtn" class="gold">Play Again</button>
+        <button id="deathLobbyBtn" class="secondary">Back To Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="endingOverlay" class="overlay hidden centerOverlay">
+    <div class="modal panel centerText">
+      <div class="badge">Hotel+ ending reached</div>
+      <h2>You Survived Floor 1</h2>
+      <p class="muted">The elevator hums. Guiding Light glows. More could exist beyond this point, but this build ends here.</p>
+      <div class="statsGrid" style="margin-top:14px">
+        <div class="stat"><div class="bigStat" id="endRoom">100</div><div class="small muted">Final room</div></div>
+        <div class="stat"><div class="bigStat" id="endKnobs">0</div><div class="small muted">Knobs banked</div></div>
+        <div class="stat"><div class="bigStat" id="endDeaths">0</div><div class="small muted">Deaths total</div></div>
+        <div class="stat"><div class="bigStat" id="endSkin">Classic</div><div class="small muted">Skin</div></div>
+      </div>
+      <div class="grid2" style="margin-top:14px">
+        <button id="endAgainBtn" class="gold">Play Again</button>
+        <button id="endLobbyBtn" class="secondary">Back To Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="jumpscare" class="jumpscare"><div class="face">◉</div></div>
+  <div id="fade" class="fade"></div>
+  <div id="hurt" class="hurt"></div>
+  <div id="eyesFx" class="eyesFx"></div>
+  <div id="seekFx" class="seekFx"></div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+    import { PointerLockControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
+
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => [...document.querySelectorAll(sel)];
+
+    const SAVE_KEY = 'doors_hotelplus_save_v1';
+    const ROOM_LEN = 14;
+    const HALF_W = 4.3;
+    const MAX_ROOM = 100;
+    const rng = (a,b) => a + Math.random() * (b-a);
+    const irng = (a,b) => Math.floor(rng(a,b+1));
+    const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
+    const dist2D = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+
+    const DEFAULT_SAVE = {
+      permanentKnobs: 200,
+      currentSkin: 'Classic',
+      ownedSkins: ['Classic'],
+      settings: {
+        sensitivity: 0.0035,
+        volume: 0.6,
+        reducedFlash: false,
+        guidingHints: true,
+        graphics: 'medium'
+      },
+      achievements: {},
+      totalDeaths: 0
+    };
+
+    const SKINS = [
+      {name:'Classic', price:0, accent:'#c9a46d', glow:'#d9b678', desc:'The default hotel survivor.'},
+      {name:'Void Blue', price:250, accent:'#74a5ff', glow:'#9cd0ff', desc:'A cold electric shimmer.'},
+      {name:'Rush Red', price:400, accent:'#ff6d72', glow:'#ffb1b9', desc:'Fast, loud, and dramatic.'},
+      {name:'Guiding Gold', price:600, accent:'#ffd27a', glow:'#fff1b4', desc:'Soft light follows you.'},
+      {name:'Greenhouse', price:800, accent:'#5fd68f', glow:'#c1ffd8', desc:'A green overgrown look.'},
+      {name:'Seek Shadow', price:1200, accent:'#a988ff', glow:'#e6d9ff', desc:'Dark and speedy.'}
+    ];
+
+    const LOBBY_SHOP_TEXT = {
+      Jeff: 'Need anything? Keep the lighter close.',
+      Bob: '...'
+    };
+
+    const ACHIEVEMENTS = [
+      {id:'reach10', name:'Knock Knock', desc:'Reach room 10.'},
+      {id:'reach50', name:'The Library', desc:'Reach room 50.'},
+      {id:'reach100', name:'Floor 1 Clear', desc:'Escape the electrical room.'},
+      {id:'firstDeath', name:'Guiding Light', desc:'Die once and receive guidance.'},
+      {id:'buySkin', name:'Style Points', desc:'Buy any skin.'},
+      {id:'useCrucifix', name:'Begone', desc:'Use a crucifix on an entity.'},
+      {id:'seekRun', name:'Full Sprint', desc:'Survive the Seek chase.'},
+      {id:'figureSneak', name:'Silent Reader', desc:'Clear the library.'}
+    ];
+
+    const PRERUN_SHOP = [
+      {id:'lighter', name:'Lighter', cost:50, desc:'Helps with dark rooms and Screech.', give:()=>addItem('lighter')},
+      {id:'flashlight', name:'Flashlight', cost:100, desc:'Bright light. Uses battery.', give:()=>addItem('flashlight')},
+      {id:'vitamins', name:'Vitamins', cost:100, desc:'Temporary speed boost.', give:()=>addItem('vitamins')},
+      {id:'bandage', name:'Bandage', cost:80, desc:'Restore some health.', give:()=>addItem('bandage')},
+      {id:'lockpick', name:'Lockpick', cost:60, desc:'Open one locked door without a key.', give:()=>addItem('lockpick')},
+      {id:'crucifix', name:'Crucifix', cost:250, desc:'Repel one hostile entity.', give:()=>addItem('crucifix')}
+    ];
+
+    let save = loadSave();
+    let scene, camera, renderer, controls, clock;
+    let world = new THREE.Group();
+    let particles = new THREE.Group();
+    let playerLight, flashlightLight, guideLight;
+    let gameActive = false;
+    let run = null;
+
+    const keyState = {};
+    document.addEventListener('keydown', e => {
+      keyState[e.code] = true;
+      if (gameActive && !overlayOpen()) {
+        if (e.code === 'Escape') { e.preventDefault(); pauseGame(); }
+        if (/Digit[1-4]/.test(e.code)) selectSlot(+e.code.replace('Digit','') - 1);
+        if (e.code === 'KeyF') toggleLightItem();
+        if (e.code === 'KeyE') tryInteract();
+        if (e.code === 'KeyQ') dropSelected();
+      }
+    });
+    document.addEventListener('keyup', e => keyState[e.code] = false);
+
+    initMenu();
+    init3D();
+    animate();
+
+    function loadSave() {
+      try {
+        return Object.assign({}, DEFAULT_SAVE, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+      } catch {
+        return structuredClone(DEFAULT_SAVE);
+      }
+    }
+    function persistSave() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+      refreshMenu();
+    }
+
+    function initMenu() {
+      refreshMenu();
+      buildSkins();
+      buildAchievements();
+      bindSettings();
+      $('#playBtn').onclick = () => prepareRun();
+      $$('.tabList button').forEach(btn => btn.onclick = () => switchPage(btn.dataset.page));
+      $('#resetSave').onclick = () => {
+        localStorage.removeItem(SAVE_KEY);
+        save = structuredClone(DEFAULT_SAVE);
+        buildSkins();
+        buildAchievements();
+        bindSettings(true);
+        refreshMenu();
+        showToast('Save reset.');
+      };
+      $('#startRunBtn').onclick = () => startRun();
+      $('#playAgainBtn').onclick = () => { $('#deathOverlay').classList.add('hidden'); prepareRun(); };
+      $('#deathLobbyBtn').onclick = () => backToLobby();
+      $('#endAgainBtn').onclick = () => { $('#endingOverlay').classList.add('hidden'); prepareRun(); };
+      $('#endLobbyBtn').onclick = () => backToLobby();
+      $('#pauseLobbyBtn').onclick = () => backToLobby();
+      $('#resumeBtn').onclick = () => resumeGame();
+      $('#closeNote').onclick = () => { $('#noteOverlay').classList.add('hidden'); if (run && gameActive && !run.paused) controls.lock(); };
+      buildPrerunShop();
+      buildKeypad();
+    }
+
+    function switchPage(page) {
+      $$('.page').forEach(p => p.classList.add('hidden'));
+      $(`#page-${page}`).classList.remove('hidden');
+    }
+
+    function buildSkins() {
+      const grid = $('#skinGrid');
+      grid.innerHTML = '';
+      SKINS.forEach(skin => {
+        const owned = save.ownedSkins.includes(skin.name);
+        const active = save.currentSkin === skin.name;
+        const el = document.createElement('div');
+        el.className = 'skin';
+        el.innerHTML = `
+          <div class="flex" style="justify-content:space-between;align-items:flex-start">
+            <div>
+              <h4 style="margin:0">${skin.name}</h4>
+              <div class="small muted">${skin.desc}</div>
+            </div>
+            <span class="badge" style="border-color:${skin.accent};color:${skin.glow}">${skin.price === 0 ? 'Free' : skin.price + ' knobs'}</span>
+          </div>
+          <div style="height:12px;margin:12px 0;border-radius:999px;background:linear-gradient(90deg,${skin.accent},${skin.glow})"></div>
+        `;
+        const btn = document.createElement('button');
+        btn.className = active ? 'gold' : 'secondary';
+        btn.textContent = active ? 'Equipped' : owned ? 'Equip' : `Buy (${skin.price})`;
+        btn.onclick = () => {
+          if (!owned) {
+            if (save.permanentKnobs < skin.price) return showToast('Not enough knobs.');
+            save.permanentKnobs -= skin.price;
+            save.ownedSkins.push(skin.name);
+            unlockAchievement('buySkin');
+          }
+          save.currentSkin = skin.name;
+          persistSave();
+          buildSkins();
+        };
+        el.appendChild(btn);
+        grid.appendChild(el);
+      });
+    }
+
+    function buildAchievements() {
+      const grid = $('#achievementGrid');
+      grid.innerHTML = '';
+      ACHIEVEMENTS.forEach(a => {
+        const unlocked = !!save.achievements[a.id];
+        const el = document.createElement('div');
+        el.className = 'ach';
+        el.innerHTML = `<h4>${unlocked ? '🏆' : '🔒'} ${a.name}</h4><div class="small muted">${a.desc}</div><div class="sub" style="margin-top:8px">${unlocked ? 'Unlocked' : 'Locked'}</div>`;
+        grid.appendChild(el);
+      });
+    }
+
+    function bindSettings(force=false) {
+      const s = save.settings;
+      const sens = $('#sensSlider'), vol = $('#volSlider'), rf = $('#reduceFlash'), gh = $('#glHints'), gfx = $('#gfxSelect');
+      if (force || !sens.dataset.bound) {
+        sens.dataset.bound = '1';
+        sens.oninput = () => { save.settings.sensitivity = +sens.value; if (controls) controls.pointerSpeed = save.settings.sensitivity * 300; persistSave(); };
+        vol.oninput = () => { save.settings.volume = +vol.value; persistSave(); };
+        rf.onchange = () => { save.settings.reducedFlash = rf.checked; persistSave(); };
+        gh.onchange = () => { save.settings.guidingHints = gh.checked; persistSave(); };
+        gfx.onchange = () => { save.settings.graphics = gfx.value; applyGraphics(); persistSave(); };
+      }
+      sens.value = s.sensitivity;
+      vol.value = s.volume;
+      rf.checked = !!s.reducedFlash;
+      gh.checked = !!s.guidingHints;
+      gfx.value = s.graphics;
+    }
+
+    function refreshMenu() {
+      $('#menuKnobs').textContent = save.permanentKnobs;
+      $('#menuSkin').textContent = save.currentSkin;
+    }
+
+    function buildPrerunShop() {
+      const wrap = $('#preRunItems');
+      wrap.innerHTML = '';
+      PRERUN_SHOP.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'preItem';
+        el.innerHTML = `<h3 style="margin:0">${item.name}</h3><div class="small muted">${item.desc}</div><div class="price">${item.cost} knobs</div>`;
+        const btn = document.createElement('button');
+        btn.className = 'secondary';
+        btn.textContent = 'Buy';
+        btn.onclick = () => {
+          if (!run) return;
+          if (save.permanentKnobs < item.cost) return showToast('Not enough knobs.');
+          if (run.inventory.length >= 4) return showToast('Inventory full.');
+          save.permanentKnobs -= item.cost;
+          item.give();
+          persistSave();
+          updateHud();
+          $('#shopKnobs').textContent = save.permanentKnobs;
+          beep(620,.05,'square',.05);
+        };
+        el.appendChild(btn);
+        wrap.appendChild(el);
+      });
+    }
+
+    function buildKeypad() {
+      const grid = $('#keypadGrid');
+      grid.innerHTML = '';
+      for (let i=1;i<=9;i++) keypadButton(i);
+      keypadButton('0', true);
+      function keypadButton(label, center=false) {
+        const b = document.createElement('button');
+        b.className = 'keyBtn secondary';
+        b.textContent = label;
+        b.onclick = () => {
+          if (!run) return;
+          run.keypadInput = (run.keypadInput + label).slice(0,4);
+          updateKeypadDisplay();
+          beep(460,.03,'triangle',.04);
+        };
+        if (center) b.style.gridColumn = '2';
+        grid.appendChild(b);
+      }
+      $('#keypadClear').onclick = () => { if (run) { run.keypadInput=''; updateKeypadDisplay(); } };
+      $('#keypadEnter').onclick = () => {
+        if (!run) return;
+        if (run.keypadInput === run.libraryCode) {
+          run.librarySolved = true;
+          $('#keypadOverlay').classList.add('hidden');
+          if (gameActive && !run.paused) controls.lock();
+          openDoor(50);
+          showToast('The library door unlocks.');
+          beep(820,.12,'sine',.06);
+        } else {
+          showToast('Wrong code.');
+          damagePlayer(8,'Figure', 'The Figure heard your mistake. Move quietly.');
+          run.keypadInput='';
+          updateKeypadDisplay();
+          beep(180,.14,'sawtooth',.06);
+        }
+      };
+    }
+    function updateKeypadDisplay() {
+      $('#keypadDisplay').textContent = (run?.keypadInput || '').padEnd(4,'-');
+    }
+
+    function prepareRun() {
+      run = {
+        room: 0,
+        health: 100,
+        battery: 100,
+        maxBattery: 100,
+        knobsRun: 0,
+        deathsInRun: 0,
+        inventory: [],
+        selectedSlot: 0,
+        lightOn: false,
+        crouching: false,
+        hiding: false,
+        canInteract: null,
+        interactables: [],
+        doors: {},
+        rooms: {},
+        events: {},
+        keyHeld: false,
+        tutorialKeyUsed: false,
+        libraryCode: String(irng(1000,9999)),
+        keypadInput: '',
+        libraryBooks: 0,
+        librarySolved: false,
+        seekActive: false,
+        seekStartTime: 0,
+        rushState: null,
+        ambushState: null,
+        haltActive: false,
+        greenhouseSnare: false,
+        figurePhase: 'idle',
+        switchesDone: 0,
+        switchesTotal: 6,
+        deathCause: null,
+        entityCooldowns: {},
+        guidingCooldown: 0,
+        hurtTimer: 0,
+        messageTimer: 0,
+        currentMessage: '',
+        flickerTimer: 0,
+        figures: [],
+        updateFns: [],
+        closetTarget: null,
+        skin: SKINS.find(s => s.name === save.currentSkin) || SKINS[0],
+        jumpScareLock: false,
+        holdUseTimer: 0,
+        firstLockedDoorPrompted:false,
+        paused:false
+      };
+      clearWorld();
+      buildRunWorld();
+      updateHud();
+      $('#menuWrap').classList.add('hidden');
+      $('#shopOverlay').classList.remove('hidden');
+      $('#shopKnobs').textContent = save.permanentKnobs;
+      $('#hud').classList.remove('hidden');
+      showPrompt('Buy your items, then open the elevator.');
+      setMessage('Jeff: “Try not to look the wrong things in the eyes.”', 4.5);
+      fadeIn();
+    }
+
+    function startRun() {
+      $('#shopOverlay').classList.add('hidden');
+      gameActive = true;
+      run.paused = false;
+      controls.lock();
+      setPlayerPos(0,1.6,4.5);
+      camera.rotation.set(0,Math.PI,0);
+      showPrompt('WASD to move • E to interact • C to crouch • F to use light');
+      setMessage('The elevator rattles to life.', 3.2);
+      beep(120,.22,'sine',.06);
+    }
+
+    function backToLobby() {
+      controls.unlock();
+      gameActive = false;
+      run = null;
+      clearWorld();
+      $('#hud').classList.add('hidden');
+      $('#shopOverlay').classList.add('hidden');
+      $('#deathOverlay').classList.add('hidden');
+      $('#endingOverlay').classList.add('hidden');
+      $('#pauseOverlay').classList.add('hidden');
+      $('#noteOverlay').classList.add('hidden');
+      $('#keypadOverlay').classList.add('hidden');
+      $('#menuWrap').classList.remove('hidden');
+      switchPage('home');
+      refreshMenu();
+      fadeIn();
+    }
+
+    function init3D() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x020306);
+      scene.fog = new THREE.FogExp2(0x05060a, 0.03);
+      camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1200);
+      renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      $('#game').appendChild(renderer.domElement);
+      controls = new PointerLockControls(camera, renderer.domElement);
+      controls.pointerSpeed = save.settings.sensitivity * 300;
+      clock = new THREE.Clock();
+      scene.add(world);
+      scene.add(particles);
+      scene.add(controls.getObject());
+
+      const amb = new THREE.AmbientLight(0xc4d0ff, .32);
+      scene.add(amb);
+      const dir = new THREE.DirectionalLight(0xffffff, .34);
+      dir.position.set(10,16,10);
+      dir.castShadow = true;
+      dir.shadow.mapSize.set(1024,1024);
+      scene.add(dir);
+
+      playerLight = new THREE.PointLight(0xf4d7a8, .85, 18, 2);
+      playerLight.position.set(0,1.5,0);
+      controls.getObject().add(playerLight);
+      flashlightLight = new THREE.SpotLight(0xfff0c3, 0, 40, Math.PI/8, .35, 1.6);
+      flashlightLight.position.set(0,1.2,0);
+      flashlightLight.target.position.set(0,1.2,-8);
+      controls.getObject().add(flashlightLight);
+      controls.getObject().add(flashlightLight.target);
+
+      guideLight = new THREE.PointLight(0x9ed8ff, 0, 10, 2);
+      scene.add(guideLight);
+
+      window.addEventListener('resize', onResize);
+      document.addEventListener('click', () => { if (gameActive && !overlayOpen() && !controls.isLocked) controls.lock(); });
+      applyGraphics();
+      buildLobbyBackdrop();
+    }
+
+    function buildLobbyBackdrop() {
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(28, 48), new THREE.MeshStandardMaterial({color:0x0d1017, roughness:1, metalness:0}));
+      floor.rotation.x = -Math.PI/2;
+      floor.position.y = -1.8;
+      floor.name = 'lobbyDecor';
+      scene.add(floor);
+      for (let i=0;i<36;i++) {
+        const g = new THREE.Mesh(new THREE.BoxGeometry(rng(.2,.6), rng(1.5,4), rng(.2,.6)), new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(0.1 + i/120, .3, .2)}));
+        const ang = i / 36 * Math.PI * 2;
+        const r = rng(14,24);
+        g.position.set(Math.cos(ang)*r, rng(.2,2.4)-1.2, Math.sin(ang)*r);
+        g.name='lobbyDecor';
+        scene.add(g);
+      }
+      setPlayerPos(0,1.6,8);
+    }
+
+    function clearWorld() {
+      while (world.children.length) disposeObj(world.children.pop());
+      world.parent?.remove(world);
+      if (run) run.interactables = [];
+    }
+    function disposeObj(obj){
+      if (!obj) return;
+      obj.traverse?.(c=>{
+        c.geometry?.dispose?.();
+        if (Array.isArray(c.material)) c.material.forEach(m=>m.dispose?.());
+        else c.material?.dispose?.();
+      });
+      obj.parent?.remove(obj);
+    }
+
+    function buildRunWorld() {
+      world = new THREE.Group();
+      scene.add(world);
+      run.interactables = [];
+      const floorMat = new THREE.MeshStandardMaterial({color:0x2e251c, roughness:.95});
+      const wallMat = new THREE.MeshStandardMaterial({color:0x5b4532, roughness:.92});
+      const trimMat = new THREE.MeshStandardMaterial({color:0x7a5c46, roughness:.86});
+      const doorMat = new THREE.MeshStandardMaterial({color:0x6b4319, roughness:.75});
+      const goldMat = new THREE.MeshStandardMaterial({color:0xd9b04e, emissive:0x8a5e0f, emissiveIntensity:.15, metalness:.2, roughness:.6});
+      const vineMat = new THREE.MeshStandardMaterial({color:0x2f6e40, roughness:.9});
+      const eyeMat = new THREE.MeshStandardMaterial({color:0x260000, emissive:0xaa1111, emissiveIntensity:1.2});
+
+      const elevator = createRoomShell(0, 'elevator', {floor:0x23262e, wall:0x3f4652, door:true, number:'0', lightColor:0xc3d6ff});
+      world.add(elevator.group);
+      run.rooms[0] = elevator;
+      run.doors[0] = {open:false, locked:false, z:elevator.doorZ, mesh:elevator.door, prompt:'Open Elevator'};
+      addDoorInteract(0, 'Open Elevator', 'startDoor');
+
+      const tut = createRoomShell(1, 'tutorial', {number:'1'});
+      world.add(tut.group);
+      run.rooms[1] = tut;
+      run.doors[1] = {open:false, locked:true, z:tut.doorZ, mesh:tut.door, prompt:'Use Key'};
+      addDoorInteract(1, 'Use Key');
+      const table = meshBox(.9,.75,.6, 0x4d3628); table.position.set(0,.38,tut.centerZ-1.8); tut.group.add(table);
+      const key = createPickup('key','Key', new THREE.Vector3(0,1.02,tut.centerZ-1.8), 0xf2dd77); tut.group.add(key.mesh); addInteractable(key);
+      createKnobPile(tut.group, 6, tut.centerZ-4.8);
+
+      for (let i=2;i<=MAX_ROOM;i++) {
+        let type='normal';
+        if (i===20) type='rush';
+        if (i===35) type='ambush';
+        if (i===45) type='halt';
+        if (i===50) type='library';
+        if (i===70) type='seek';
+        if (i>=90 && i<=99) type='greenhouse';
+        if (i===100) type='electrical';
+        if ([10,26,58,93].includes(i)) type='eyes';
+        if ([14,39,74].includes(i)) type='dupe';
+        if ([22,66].includes(i)) type='dark';
+        const room = createSpecialRoom(i, type, {floorMat,wallMat,trimMat,doorMat,goldMat,vineMat,eyeMat});
+        world.add(room.group);
+        run.rooms[i]=room;
+        let prompt = 'Open Door';
+        if (type==='dupe') prompt = 'Choose Door';
+        run.doors[i] = {open:false, locked:false, z:room.doorZ, mesh:room.door, prompt};
+        addDoorInteract(i, prompt);
+      }
+
+      run.doors[50].locked = true;
+      run.doors[50].prompt = 'Unlock With Code';
+      run.doors[100].locked = true;
+      run.doors[100].prompt = 'Restore Power';
+      run.interactables.forEach(it => {
+        if (it.type === 'door' && it.roomIndex === 50) it.prompt = 'Unlock With Code';
+        if (it.type === 'door' && it.roomIndex === 100) it.prompt = 'Restore Power';
+      });
+      openDoor(0, false);
+      updateInventoryBar();
+      updateHud();
+    }
+
+    function createSpecialRoom(i, type, mats) {
+      switch (type) {
+        case 'library': return createLibrary(i, mats);
+        case 'seek': return createSeekHall(i, mats);
+        case 'greenhouse': return createGreenhouse(i, mats);
+        case 'electrical': return createElectrical(i, mats);
+        default: return createGeneric(i, type, mats);
+      }
+    }
+
+    function createRoomShell(index, kind='normal', opts={}) {
+      const centerZ = -index * ROOM_LEN;
+      const group = new THREE.Group();
+      group.userData = {index, kind};
+      const floorCol = opts.floor ?? 0x2b221b;
+      const wallCol = opts.wall ?? 0x5a4432;
+      const lightColor = opts.lightColor ?? 0xf7ddb6;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN, .4, ROOM_LEN), new THREE.MeshStandardMaterial({color:floorCol, roughness:1}));
+      floor.position.set(0,-.2,centerZ);
+      floor.receiveShadow = true;
+      group.add(floor);
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN, .3, ROOM_LEN), new THREE.MeshStandardMaterial({color:0x17191f, roughness:1}));
+      ceiling.position.set(0,3.1,centerZ);
+      group.add(ceiling);
+      const left = new THREE.Mesh(new THREE.BoxGeometry(.4,3.2,ROOM_LEN), new THREE.MeshStandardMaterial({color:wallCol, roughness:.9}));
+      const right = left.clone();
+      left.position.set(-HALF_W,1.4,centerZ);
+      right.position.set(HALF_W,1.4,centerZ);
+      left.castShadow = right.castShadow = true;
+      group.add(left,right);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,3.2,.4), new THREE.MeshStandardMaterial({color:wallCol, roughness:.9}));
+      back.position.set(0,1.4,centerZ + ROOM_LEN/2);
+      const frontL = new THREE.Mesh(new THREE.BoxGeometry(4.8,3.2,.4), new THREE.MeshStandardMaterial({color:wallCol, roughness:.9}));
+      const frontR = frontL.clone();
+      frontL.position.set(-4.6,1.4,centerZ - ROOM_LEN/2);
+      frontR.position.set(4.6,1.4,centerZ - ROOM_LEN/2);
+      group.add(back,frontL,frontR);
+
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.2,2.75,.18), new THREE.MeshStandardMaterial({color:0x6b4319, roughness:.78}));
+      door.position.set(0,1.35,centerZ - ROOM_LEN/2 + .09);
+      door.castShadow = true;
+      if (opts.door !== false) group.add(door);
+
+      const frameTop = new THREE.Mesh(new THREE.BoxGeometry(2.6,.24,.22), new THREE.MeshStandardMaterial({color:0x8a6d4b, roughness:.7}));
+      frameTop.position.set(0,2.74,centerZ - ROOM_LEN/2 + .08);
+      group.add(frameTop);
+
+      const light = new THREE.PointLight(lightColor, .8, 13, 2);
+      light.position.set(0,2.7,centerZ);
+      group.add(light);
+      const sconce = new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.12,18), new THREE.MeshStandardMaterial({color:0xf0d499, emissive:0xe1ae54, emissiveIntensity:.45}));
+      sconce.rotation.x = Math.PI/2;
+      sconce.position.set(0,2.85,centerZ);
+      group.add(sconce);
+
+      if (opts.number) {
+        const num = makeLabel(opts.number, '#2c1808', '#f6d898');
+        num.position.set(0,2.1,centerZ-ROOM_LEN/2+.14);
+        group.add(num);
+      }
+
+      return {group, centerZ, doorZ:centerZ-ROOM_LEN/2+.25, door, light, kind};
+    }
+
+    function createGeneric(index, type, mats) {
+      const room = createRoomShell(index, type, {number:String(index)});
+      const g = room.group;
+      const z = room.centerZ;
+      if (type==='rush' || type==='ambush') {
+        const closetL = createCloset(-3, z-1.6); g.add(closetL.mesh); addInteractable(closetL);
+        const closetR = createCloset(3, z+1.1); g.add(closetR.mesh); addInteractable(closetR);
+        const flicker = new THREE.PointLight(0xfff0c2, .4, 10); flicker.position.set(0,2.6,z); g.add(flicker); room.flickerLight=flicker;
+      }
+      if (type==='dark') {
+        room.light.intensity = .1;
+        for (let x of [-2.3,2.1]) {
+          const closet = createCloset(x,z+rng(-2,2)); g.add(closet.mesh); addInteractable(closet);
+        }
+      }
+      if (type==='eyes') {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(.7, 18, 18), mats.eyeMat.clone());
+        eye.position.set(rng(-1.2,1.2),1.7,z-1.2);
+        eye.userData = {type:'eyes'};
+        g.add(eye);
+        room.eye = eye;
+      }
+      if (type==='dupe') {
+        const fake = new THREE.Mesh(new THREE.BoxGeometry(2,2.5,.18), new THREE.MeshStandardMaterial({color:0x73471b, roughness:.78}));
+        fake.position.set(2.8,1.25,z-ROOM_LEN/2+.09);
+        g.add(fake);
+        room.fakeDoor = fake;
+        addInteractable({
+          type:'dupeDoor',
+          mesh: fake,
+          name:'Suspicious Door',
+          prompt:'Open Suspicious Door',
+          use:()=>{
+            jumpscare('🕳️');
+            damagePlayer(30,'Dupe','One door felt wrong. Real doors usually sit in the center.');
+          }
+        });
+      }
+      if (type==='halt') {
+        const sign = makeLabel('TURN', '#20070d', '#ffb6c1', 256, 110);
+        sign.position.set(0,2,z-1.2); g.add(sign);
+        room.haltHint = sign;
+      }
+
+      if (Math.random() < .88 && !['rush','ambush','library','seek','electrical'].includes(type)) {
+        const x = rng(-2.4,2.4), itemTypes = ['gold','gold','gold','bandage','batteries','lockpick'];
+        const t = itemTypes[irng(0,itemTypes.length-1)];
+        const pickup = createPickup(t, labelForItem(t), new THREE.Vector3(x,1,z+rng(-3,2)), t==='gold'?0xd9b04e:0xadcfff);
+        g.add(pickup.mesh); addInteractable(pickup);
+      }
+      if (Math.random() < .22) {
+        const closet = createCloset(rng(-3.1,3.1), z+rng(-2.2,1.8)); g.add(closet.mesh); addInteractable(closet);
+      }
+      return room;
+    }
+
+    function createLibrary(index, mats) {
+      const centerZ = -index * ROOM_LEN;
+      const group = new THREE.Group();
+      const len = ROOM_LEN * 2.2;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN, .45, len), new THREE.MeshStandardMaterial({color:0x2a2017, roughness:1}));
+      floor.position.set(0,-.2,centerZ); group.add(floor);
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,.3,len), new THREE.MeshStandardMaterial({color:0x13151a, roughness:1}));
+      ceiling.position.set(0,3.2,centerZ); group.add(ceiling);
+      const left = new THREE.Mesh(new THREE.BoxGeometry(.4,3.2,len), new THREE.MeshStandardMaterial({color:0x473728, roughness:.95}));
+      const right = left.clone(); left.position.set(-HALF_W,1.4,centerZ); right.position.set(HALF_W,1.4,centerZ); group.add(left,right);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,3.2,.4), new THREE.MeshStandardMaterial({color:0x473728, roughness:.95}));
+      back.position.set(0,1.4,centerZ+len/2); group.add(back);
+      const frontL = new THREE.Mesh(new THREE.BoxGeometry(5,3.2,.4), new THREE.MeshStandardMaterial({color:0x473728, roughness:.95}));
+      const frontR = frontL.clone(); frontL.position.set(-4.4,1.4,centerZ-len/2); frontR.position.set(4.4,1.4,centerZ-len/2); group.add(frontL,frontR);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.2,2.75,.18), new THREE.MeshStandardMaterial({color:0x6b4319, roughness:.78}));
+      door.position.set(0,1.35,centerZ-len/2+.09); group.add(door);
+      const entry = makeLabel('50', '#2c1808', '#f6d898'); entry.position.set(0,2.1,centerZ-len/2+.14); group.add(entry);
+      const warm = new THREE.PointLight(0xe6c58f,.55,16,2); warm.position.set(0,2.7,centerZ); group.add(warm);
+      for (let row=0;row<4;row++) {
+        const zz = centerZ - 9 + row*6;
+        for (let side of [-2.8,2.8]) {
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.15,2.6,4.6), new THREE.MeshStandardMaterial({color:0x3f2e20, roughness:.95}));
+          shelf.position.set(side,1.15,zz); group.add(shelf);
+          for (let b=0;b<8;b++) {
+            const book = meshBox(.18, rng(.6,1.1), .45, new THREE.Color().setHSL(rng(.02,.16), .55, rng(.35,.58)));
+            book.position.set(side + rng(-.28,.28), .45 + (b%4)*.45, zz -1.4 + (Math.floor(b/4)*2.6) + rng(-.4,.4));
+            group.add(book);
+          }
+        }
+      }
+      const paper = createPickup('paper','Paper', new THREE.Vector3(0,1.1,centerZ+6), 0xf5e7bf);
+      group.add(paper.mesh); addInteractable({...paper, use:()=>showPaper()});
+      const bookPositions = [new THREE.Vector3(-2.8,1.2,centerZ+8), new THREE.Vector3(2.8,1.2,centerZ+2), new THREE.Vector3(-2.7,1.2,centerZ-4), new THREE.Vector3(2.7,1.2,centerZ-10), new THREE.Vector3(0,1.2,centerZ-13)];
+      bookPositions.forEach((p, idx) => {
+        const book = createPickup('book','Glowing Book', p, 0xffc75a);
+        book.use = ()=>collectBook(idx, book.mesh);
+        group.add(book.mesh); addInteractable(book);
+      });
+      const keypad = new THREE.Mesh(new THREE.BoxGeometry(.9,1.2,.15), new THREE.MeshStandardMaterial({color:0x212a3e, emissive:0x4466aa, emissiveIntensity:.4}));
+      keypad.position.set(0,1.3,centerZ-len/2+1); group.add(keypad);
+      addInteractable({type:'keypad', mesh:keypad, prompt:'Use Keypad', use:()=>{ if (run.libraryBooks<5) return showToast('Find all glowing books first.'); run.keypadInput=''; updateKeypadDisplay(); $('#keypadOverlay').classList.remove('hidden'); controls.unlock(); }});
+      const fig = createFigure(centerZ-3, 0x75604d); group.add(fig.mesh); run.figures.push(fig);
+      return {group, centerZ, doorZ:centerZ-len/2+.25, door, length:len, kind:'library'};
+    }
+
+    function createSeekHall(index, mats) {
+      const centerZ = -index * ROOM_LEN;
+      const group = new THREE.Group();
+      const len = ROOM_LEN * 2.8;
+      const shell = createRoomShell(index, 'seek', {number:'70'});
+      disposeObj(shell.group);
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN, .35, len), new THREE.MeshStandardMaterial({color:0x201b1d, roughness:1}));
+      floor.position.set(0,-.18,centerZ); group.add(floor);
+      const ceil = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,.3,len), new THREE.MeshStandardMaterial({color:0x0a0c12}));
+      ceil.position.set(0,3.2,centerZ); group.add(ceil);
+      for (let s of [-HALF_W, HALF_W]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(.4,3.2,len), new THREE.MeshStandardMaterial({color:0x4d2d30, roughness:.95}));
+        wall.position.set(s,1.4,centerZ); group.add(wall);
+      }
+      const back = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,3.2,.4), new THREE.MeshStandardMaterial({color:0x4d2d30}));
+      back.position.set(0,1.4,centerZ+len/2); group.add(back);
+      const frontL = new THREE.Mesh(new THREE.BoxGeometry(5,3.2,.4), new THREE.MeshStandardMaterial({color:0x4d2d30}));
+      const frontR = frontL.clone(); frontL.position.set(-4.4,1.4,centerZ-len/2); frontR.position.set(4.4,1.4,centerZ-len/2); group.add(frontL,frontR);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.2,2.75,.18), new THREE.MeshStandardMaterial({color:0x6b4319, roughness:.78}));
+      door.position.set(0,1.35,centerZ-len/2+.09); group.add(door);
+      const sign = makeLabel('70', '#240b0f', '#ffbcc7'); sign.position.set(0,2.1,centerZ-len/2+.14); group.add(sign);
+      for (let i=0;i<14;i++) {
+        const obs = meshBox(rng(.4,1), rng(1,2.1), rng(.4,1), 0x5a3f2d);
+        obs.position.set((i%2===0?-1:1)*rng(1.3,3), .6, centerZ+len/2 - 4 - i*3);
+        group.add(obs);
+      }
+      const seekEye = new THREE.Mesh(new THREE.SphereGeometry(1.2, 18, 18), new THREE.MeshStandardMaterial({color:0x100102, emissive:0x880013, emissiveIntensity:1.3}));
+      seekEye.position.set(0,1.4,centerZ+len/2-3); group.add(seekEye);
+      return {group, centerZ, doorZ:centerZ-len/2+.25, door, length:len, kind:'seek', seekEye};
+    }
+
+    function createGreenhouse(index, mats) {
+      const room = createRoomShell(index, 'greenhouse', {number:String(index), floor:0x1c221a, wall:0x314536, lightColor:0xa6ffc1});
+      room.light.intensity = .45;
+      for (let i=0;i<12;i++) {
+        const vine = meshBox(rng(.08,.2), rng(.8,2.1), rng(.08,.2), 0x2d6f3f);
+        vine.position.set(rng(-3.3,3.3), rng(.4,2), room.centerZ+rng(-5.8,5.8));
+        room.group.add(vine);
+      }
+      const snare = new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,.08,16), new THREE.MeshStandardMaterial({color:0x426f49, roughness:.9}));
+      snare.position.set(rng(-1.5,1.5),.02,room.centerZ+rng(-2.5,2.5));
+      room.group.add(snare);
+      room.snare = snare;
+      if (Math.random() < .4) {
+        const pickup = createPickup('bandage','Bandage', new THREE.Vector3(rng(-2,2),1,room.centerZ+rng(-2,2)), 0xd7ffda);
+        room.group.add(pickup.mesh); addInteractable(pickup);
+      }
+      return room;
+    }
+
+    function createElectrical(index, mats) {
+      const centerZ = -index * ROOM_LEN;
+      const group = new THREE.Group();
+      const len = ROOM_LEN * 2.6;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN, .4, len), new THREE.MeshStandardMaterial({color:0x151923, roughness:1}));
+      floor.position.set(0,-.2,centerZ); group.add(floor);
+      const ceil = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,.3,len), new THREE.MeshStandardMaterial({color:0x080a0f}));
+      ceil.position.set(0,3.15,centerZ); group.add(ceil);
+      for (let s of [-HALF_W, HALF_W]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(.4,3.2,len), new THREE.MeshStandardMaterial({color:0x2d313f, roughness:.95}));
+        wall.position.set(s,1.4,centerZ); group.add(wall);
+      }
+      const back = new THREE.Mesh(new THREE.BoxGeometry(ROOM_LEN,3.2,.4), new THREE.MeshStandardMaterial({color:0x2d313f}));
+      back.position.set(0,1.4,centerZ+len/2); group.add(back);
+      const frontL = new THREE.Mesh(new THREE.BoxGeometry(5,3.2,.4), new THREE.MeshStandardMaterial({color:0x2d313f}));
+      const frontR = frontL.clone(); frontL.position.set(-4.4,1.4,centerZ-len/2); frontR.position.set(4.4,1.4,centerZ-len/2); group.add(frontL,frontR);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.2,2.75,.18), new THREE.MeshStandardMaterial({color:0x4f566e, roughness:.8}));
+      door.position.set(0,1.35,centerZ-len/2+.09); group.add(door);
+      const sign = makeLabel('100', '#081320', '#96c1ff'); sign.position.set(0,2.1,centerZ-len/2+.14); group.add(sign);
+      for (let i=0;i<run?.switchesTotal || 6;i++) {
+        const sw = new THREE.Mesh(new THREE.BoxGeometry(.55,.55,.2), new THREE.MeshStandardMaterial({color:0x2f3648, emissive:0x4c1018, emissiveIntensity:.3}));
+        sw.position.set(rng(-2.8,2.8),1.3,centerZ+rng(-13,10));
+        group.add(sw);
+        addInteractable({type:'switch', mesh:sw, prompt:'Toggle Switch', used:false, use:()=>toggleSwitch(sw)});
+      }
+      const fig = createFigure(centerZ-4, 0x596171, 1.1); group.add(fig.mesh); run.figures.push(fig);
+      return {group, centerZ, doorZ:centerZ-len/2+.25, door, length:len, kind:'electrical'};
+    }
+
+    function createFigure(z, color=0x78614d, speedMul=1) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.45,1.2,4,8), new THREE.MeshStandardMaterial({color, roughness:.85}));
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.42, 16, 16), new THREE.MeshStandardMaterial({color:0xdbc9af, roughness:.88}));
+      head.position.y = 1.25;
+      group.add(body, head);
+      group.position.set(0,1,z);
+      return {mesh:group, dir:1, minZ:z-10, maxZ:z+10, speed:2.1*speedMul};
+    }
+
+    function createCloset(x,z) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4,2.5,1.2), new THREE.MeshStandardMaterial({color:0x4b2d15, roughness:.9}));
+      body.position.y = 1.25;
+      const handle = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 12), new THREE.MeshStandardMaterial({color:0xd3b06b, metalness:.2, roughness:.3}));
+      handle.position.set(.55,1.35,.63);
+      group.add(body,handle);
+      group.position.set(x,0,z);
+      return {type:'closet', mesh:group, prompt:'Hide In Closet', use:()=>toggleCloset(group)};
+    }
+
+    function createPickup(type, name, pos, color=0xffffff) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(type==='gold'?.28:.35, type==='gold'?.18:.35, type==='gold'?.12:.35), new THREE.MeshStandardMaterial({color, emissive:color, emissiveIntensity:.18, roughness:.55}));
+      mesh.position.copy(pos);
+      mesh.castShadow = true;
+      mesh.userData.spin = true;
+      return {
+        type:'pickup',
+        item:type,
+        name,
+        mesh,
+        prompt:`Pick up ${name}`,
+        use:()=>pickupItem(type, mesh)
+      };
+    }
+
+    function addInteractable(obj) {
+      run.interactables.push(obj);
+    }
+
+    function addDoorInteract(index, prompt='Open Door', tag='door') {
+      const room = run.rooms[index];
+      addInteractable({
+        type:'door',
+        mesh: room.door,
+        prompt,
+        roomIndex:index,
+        use:()=>attemptDoor(index)
+      });
+    }
+
+    function createKnobPile(group, count, z) {
+      for (let i=0;i<count;i++) {
+        const pickup = createPickup('gold', 'Gold', new THREE.Vector3(rng(-2.8,2.8), .45, z+rng(-1.4,1.4)), 0xd9b04e);
+        group.add(pickup.mesh); addInteractable(pickup);
+      }
+    }
+
+    function makeLabel(text, bg='#24190e', fg='#f2d59f', w=256, h=128) {
+      const c = document.createElement('canvas'); c.width=w; c.height=h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 8; ctx.strokeRect(6,6,w-12,h-12);
+      ctx.fillStyle = fg; ctx.font = `800 ${Math.round(h*0.48)}px Inter, Arial`; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(text, w/2, h/2+2);
+      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({map:tex, transparent:true});
+      const sp = new THREE.Sprite(mat); sp.scale.set(1.8,.9,1);
+      return sp;
+    }
+
+    function meshBox(x,y,z,color) {
+      return new THREE.Mesh(new THREE.BoxGeometry(x,y,z), new THREE.MeshStandardMaterial({color, roughness:.86}));
+    }
+
+    function setPlayerPos(x,y,z) { controls.getObject().position.set(x,y,z); }
+
+    function onResize() {
+      camera.aspect = innerWidth/innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }
+
+    function applyGraphics() {
+      const g = save.settings.graphics;
+      if (!renderer) return;
+      if (g==='low') {
+        renderer.setPixelRatio(1);
+        scene.fog.density = 0.045;
+      } else if (g==='medium') {
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+        scene.fog.density = 0.03;
+      } else {
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        scene.fog.density = 0.022;
+      }
+      renderer.setSize(innerWidth, innerHeight);
+    }
+
+    function overlayOpen() {
+      return !$('#shopOverlay').classList.contains('hidden') || !$('#deathOverlay').classList.contains('hidden') || !$('#endingOverlay').classList.contains('hidden') || !$('#keypadOverlay').classList.contains('hidden') || !$('#noteOverlay').classList.contains('hidden') || !$('#pauseOverlay').classList.contains('hidden');
+    }
+
+    function pauseGame() {
+      if (!gameActive || overlayOpen()) return;
+      run.paused = true;
+      controls.unlock();
+      $('#pauseOverlay').classList.remove('hidden');
+    }
+    function resumeGame() {
+      if (!run) return;
+      run.paused = false;
+      $('#pauseOverlay').classList.add('hidden');
+      controls.lock();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.033);
+      tickDecor(dt);
+      if (gameActive && run && !run.paused) updateGame(dt);
+      renderer.render(scene, camera);
+    }
+
+    function tickDecor(dt) {
+      scene.traverse(obj => {
+        if (obj.userData.spin) obj.rotation.y += dt * 1.4;
+      });
+      if (!gameActive) {
+        camera.position.x = Math.sin(performance.now()*.00035)*2;
+        camera.position.z = 8 + Math.cos(performance.now()*.0002)*1.5;
+        camera.lookAt(0,1.1,-12);
+      }
+    }
+
+    function updateGame(dt) {
+      if (!controls.isLocked && !overlayOpen()) return;
+      updateMovement(dt);
+      updateInteractPrompt();
+      updateRoomProgress();
+      updateEntities(dt);
+      updateEffects(dt);
+      updateGuidingLight(dt);
+      updateHud();
+    }
+
+    function updateMovement(dt) {
+      const obj = controls.getObject();
+      run.crouching = !!(keyState['KeyC'] || keyState['ControlLeft'] || keyState['ControlRight']) || run.hiding;
+      const height = run.crouching ? 1.05 : 1.6;
+      obj.position.y += (height - obj.position.y) * Math.min(1, dt * 10);
+      playerLight.position.y = obj.position.y - 0.1;
+      flashlightLight.position.y = obj.position.y - 0.15;
+      let speed = run.hiding ? 0 : (run.seekActive ? 7.2 : 4.4);
+      if (run.crouching && !run.seekActive) speed *= 0.48;
+      if (run.vitaminsTimer > 0) speed *= 1.55;
+      if (currentRoom()?.kind === 'greenhouse' && dist2D(obj.position, run.rooms[run.room].snare?.position || {x:999,z:999}) < .9) speed *= .4;
+      const dir = new THREE.Vector3();
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0; forward.normalize();
+      const right = new THREE.Vector3(-forward.z,0,forward.x);
+      if (keyState['KeyW']) dir.add(forward);
+      if (keyState['KeyS']) dir.sub(forward);
+      if (keyState['KeyA']) dir.sub(right);
+      if (keyState['KeyD']) dir.add(right);
+      if (dir.lengthSq() > 0) dir.normalize().multiplyScalar(speed*dt);
+      const next = obj.position.clone().add(dir);
+      next.x = clamp(next.x, -HALF_W + .55, HALF_W - .55);
+      if (doorCollision(next.z, obj.position.z)) next.z = obj.position.z;
+      obj.position.copy(next);
+      if (run.vitaminsTimer > 0) run.vitaminsTimer -= dt;
+      if (run.lightOn && (hasItem('flashlight') || hasItem('lighter'))) {
+        run.battery = clamp(run.battery - (hasItem('flashlight') ? dt*2.2 : dt*.4), 0, run.maxBattery);
+        if (run.battery <= 0) { run.lightOn = false; showToast('Your light ran out.'); }
+      }
+      flashlightLight.intensity = run.lightOn ? (hasItem('flashlight') ? 1.9 : .6) : 0;
+    }
+
+    function doorCollision(nextZ, prevZ) {
+      for (const [k,door] of Object.entries(run.doors)) {
+        if (!door || door.open) continue;
+        const dz = door.z;
+        if ((prevZ > dz && nextZ <= dz) || (prevZ < dz && nextZ >= dz)) return true;
+      }
+      return false;
+    }
+
+    function currentRoom() {
+      return run.rooms[run.room];
+    }
+
+    function updateRoomProgress() {
+      const z = controls.getObject().position.z;
+      const roomNow = clamp(Math.round(Math.abs(z) / ROOM_LEN), 0, MAX_ROOM);
+      if (roomNow !== run.room) {
+        run.room = roomNow;
+        onEnterRoom(run.room);
+      }
+    }
+
+    function onEnterRoom(index) {
+      $('#roomLabel').textContent = index;
+      if (index===1) setMessage('Find the key, then unlock the door.', 4);
+      if (index===10) unlockAchievement('reach10');
+      if (index===50) { unlockAchievement('reach50'); setMessage('The Figure is listening. Crouch and stay quiet.', 5.4); }
+      if (index===70) beginSeek();
+      if (index>=90 && index<=99) setMessage('The greenhouse feels alive. Watch your step.', 3.5);
+      if (index===100) setMessage('Restore the power. Figure is near.', 4.2);
+
+      const room = run.rooms[index];
+      if (!room) return;
+      if (room.kind==='rush' && !run.events.rushDone) scheduleRush(false);
+      if (room.kind==='ambush' && !run.events.ambushDone) scheduleRush(true);
+      if (room.kind==='halt' && !run.events.haltDone) startHaltEvent();
+      if (room.kind==='eyes') setMessage('Something is staring back.', 3.4);
+      if (room.kind==='dark') maybeScreech();
+      if (Math.random() < .08 && index > 3 && !['library','seek','electrical'].includes(room.kind)) rareEvent();
+      if (index === 99) setMessage('One more room.', 2.3);
+    }
+
+    function attemptDoor(index) {
+      const door = run.doors[index];
+      if (!door || door.open) return;
+      if (index===0) {
+        openDoor(0); return;
+      }
+      if (index===1 && door.locked) {
+        if (consumeItem('key')) {
+          door.locked = false;
+          openDoor(1);
+          run.tutorialKeyUsed = true;
+          showToast('Door unlocked.');
+        } else if (consumeItem('lockpick')) {
+          door.locked = false;
+          openDoor(1);
+          showToast('Used a lockpick.');
+        } else {
+          setMessage('The door is locked. The key is nearby.', 2.8);
+        }
+        return;
+      }
+      if (index===50 && door.locked) {
+        if (run.librarySolved) { door.locked=false; openDoor(50); }
+        else $('#keypadOverlay').classList.remove('hidden');
+        return;
+      }
+      if (index===100 && door.locked) {
+        if (run.switchesDone >= run.switchesTotal) { door.locked=false; openDoor(100); finishRun(); }
+        else setMessage('Power is still unstable. Find more switches.', 2.4);
+        return;
+      }
+      if (door.locked) {
+        if (consumeItem('lockpick')) { door.locked=false; openDoor(index); showToast('Door opened with a lockpick.'); }
+        else setMessage('Locked. A lockpick could help.', 2.2);
+        return;
+      }
+      openDoor(index);
+      if (index===50 && run.librarySolved) unlockAchievement('figureSneak');
+    }
+
+    function openDoor(index, fx=true) {
+      const door = run.doors[index];
+      if (!door || door.open) return;
+      door.open = true;
+      if (door.mesh) {
+        door.mesh.position.x = 1.2;
+        door.mesh.rotation.y = -1.1;
+      }
+      if (fx) beep(310,.1,'sine',.05);
+    }
+
+    function updateInteractPrompt() {
+      let best = null, bestD = 2.1;
+      const pos = controls.getObject().position;
+      for (const it of run.interactables) {
+        if (!it.mesh || !it.mesh.parent) continue;
+        const p = it.mesh.getWorldPosition(new THREE.Vector3());
+        const d = Math.hypot(pos.x-p.x, pos.z-p.z) + Math.abs(pos.y-p.y)*0.3;
+        if (d < bestD) { bestD = d; best = it; }
+      }
+      run.canInteract = best;
+      if (best) showPrompt(`[E] ${best.prompt}`);
+      else hidePrompt();
+    }
+
+    function tryInteract() {
+      if (!run?.canInteract) return;
+      run.canInteract.use?.();
+    }
+
+    function toggleCloset(closet) {
+      run.hiding = !run.hiding;
+      run.closetTarget = run.hiding ? closet : null;
+      if (run.hiding) {
+        const wp = closet.getWorldPosition(new THREE.Vector3());
+        setPlayerPos(wp.x, 1.05, wp.z+.12);
+        setMessage('You hide inside the closet.', 1.7);
+      } else {
+        const wp = closet.getWorldPosition(new THREE.Vector3());
+        setPlayerPos(wp.x, 1.2, wp.z+1.1);
+      }
+    }
+
+    function labelForItem(type) {
+      return ({gold:'Gold',batteries:'Batteries',bandage:'Bandage',lockpick:'Lockpick',lighter:'Lighter',flashlight:'Flashlight',vitamins:'Vitamins',crucifix:'Crucifix',key:'Key',paper:'Paper',book:'Book'})[type] || type;
+    }
+
+    function pickupItem(type, mesh) {
+      if (type==='gold') {
+        const amt = irng(8,24);
+        run.knobsRun += amt;
+        save.permanentKnobs += amt;
+        persistSave();
+        showToast(`+${amt} knobs`);
+        if (Math.random() < .06) timothy();
+      } else if (type==='batteries') {
+        run.battery = clamp(run.battery + 40, 0, run.maxBattery);
+        showToast('Battery recharged.');
+      } else if (type==='paper') {
+        showPaper();
+      } else if (type==='book') {
+        return;
+      } else {
+        addItem(type);
+      }
+      mesh.parent?.remove(mesh);
+      beep(740,.05,'triangle',.05);
+    }
+
+    function addItem(type) {
+      if (run.inventory.length >= 4) return showToast('Inventory full.');
+      run.inventory.push({type, name:labelForItem(type)});
+      updateInventoryBar();
+      showToast(`${labelForItem(type)} added.`);
+    }
+
+    function selectSlot(idx) {
+      if (!run) return;
+      run.selectedSlot = idx;
+      updateInventoryBar();
+    }
+
+    function updateInventoryBar() {
+      const wrap = $('#bottomHud');
+      wrap.innerHTML = '';
+      const inv = run?.inventory || [];
+      for (let i=0;i<4;i++) {
+        const item = inv[i];
+        const el = document.createElement('div');
+        el.className = 'hudBox slot';
+        el.style.outline = run?.selectedSlot===i ? `2px solid ${(run?.skin?.accent)||'#c9a46d'}` : 'none';
+        el.innerHTML = `<div class="small muted">${i+1}</div><div>${item ? item.name : '—'}</div>`;
+        wrap.appendChild(el);
+      }
+    }
+
+    function currentItem() { return run?.inventory[run.selectedSlot] || null; }
+    function hasItem(type) { return run?.inventory.some(i=>i.type===type); }
+    function consumeItem(type) {
+      const idx = run.inventory.findIndex(i=>i.type===type);
+      if (idx >= 0) { run.inventory.splice(idx,1); updateInventoryBar(); return true; }
+      return false;
+    }
+    function dropSelected() {
+      if (!run) return;
+      const item = run.inventory[run.selectedSlot];
+      if (!item) return;
+      run.inventory.splice(run.selectedSlot,1);
+      updateInventoryBar();
+      showToast(`${item.name} dropped.`);
+    }
+
+    function toggleLightItem() {
+      if (hasItem('flashlight') || hasItem('lighter')) {
+        run.lightOn = !run.lightOn;
+        beep(run.lightOn ? 580 : 260, .05, 'square', .04);
+      }
+    }
+
+    function useCurrentItem() {
+      const item = currentItem();
+      if (!item) return;
+      if (item.type==='vitamins') {
+        run.vitaminsTimer = 12;
+        run.inventory.splice(run.selectedSlot,1);
+        updateInventoryBar();
+        showToast('You feel faster.');
+      } else if (item.type==='bandage') {
+        run.health = clamp(run.health + 35, 0, 100);
+        run.inventory.splice(run.selectedSlot,1);
+        updateInventoryBar();
+        showToast('Bandaged up.');
+      }
+    }
+    document.addEventListener('mousedown', e => { if (gameActive && e.button===2) { e.preventDefault(); useCurrentItem(); }});
+    document.addEventListener('contextmenu', e => { if (gameActive) e.preventDefault(); });
+
+    function collectBook(idx, mesh) {
+      if (mesh.userData.collected) return;
+      mesh.userData.collected = true;
+      mesh.visible = false;
+      run.libraryBooks++;
+      setMessage(`Book ${run.libraryBooks}/5 found.`, 2.2);
+      beep(710,.09,'sine',.05);
+      if (run.libraryBooks >= 5) {
+        setMessage('All books found. The paper code should work now.', 4.2);
+      }
+    }
+
+    function showPaper() {
+      $('#notePaper').innerHTML = `
+        <h3 style="margin-top:0">The Library Paper</h3>
+        <p>The code written between the smudges reads:</p>
+        <div style="font-size:42px;font-weight:800;letter-spacing:.18em">${run.libraryCode}</div>
+        <p style="margin-bottom:0">Find the glowing books first, then use the keypad near the exit.</p>
+      `;
+      $('#noteOverlay').classList.remove('hidden');
+      controls.unlock();
+    }
+
+    function toggleSwitch(mesh) {
+      if (mesh.userData.used) return;
+      mesh.userData.used = true;
+      mesh.material.emissive.setHex(0x2ccf84);
+      mesh.material.emissiveIntensity = .7;
+      run.switchesDone++;
+      showToast(`Power switch ${run.switchesDone}/${run.switchesTotal}`);
+      beep(820,.08,'triangle',.05);
+      if (run.switchesDone >= run.switchesTotal) {
+        run.doors[100].locked = false;
+        setMessage('Power restored. Exit door unlocked.', 3.5);
+        openDoor(100);
+      }
+    }
+
+    function updateEntities(dt) {
+      const room = currentRoom();
+      if (!room) return;
+      const playerPos = controls.getObject().position;
+
+      if (room.eye) {
+        const eyePos = room.eye.getWorldPosition(new THREE.Vector3());
+        const toEye = eyePos.clone().sub(camera.position).normalize();
+        const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+        const looking = camDir.dot(toEye) > .9;
+        $('#eyesFx').classList.toggle('show', looking && !save.settings.reducedFlash);
+        if (looking) damagePlayer(dt*7,'Eyes','Try looking away from Eyes.');
+      } else {
+        $('#eyesFx').classList.remove('show');
+      }
+
+      run.figures.forEach(fig => {
+        if (!fig.mesh.parent) return;
+        fig.mesh.position.z += fig.dir * fig.speed * dt;
+        if (fig.mesh.position.z < fig.minZ || fig.mesh.position.z > fig.maxZ) fig.dir *= -1;
+        const d = dist2D(playerPos, fig.mesh.position);
+        if (d < 8) {
+          const seeing = !run.crouching || run.seekActive || run.hiding===false && d < 3;
+          if (seeing) {
+            const dir = playerPos.clone().sub(fig.mesh.position).setY(0).normalize();
+            fig.mesh.position.addScaledVector(dir, dt * (fig.speed+1.3));
+            if (d < 1.4) killPlayer('Figure', 'Stay crouched and keep away from Figure.');
+          }
+        }
+      });
+
+      if (run.seekActive) {
+        const seekRoom = run.rooms[70];
+        if (seekRoom?.seekEye) {
+          seekRoom.seekEye.position.z = clamp(seekRoom.seekEye.position.z - dt*6.4, seekRoom.centerZ-10, seekRoom.centerZ+seekRoom.length/2-3);
+          if (playerPos.z > seekRoom.seekEye.position.z - 1.5) damagePlayer(dt*22,'Seek','Run forward and avoid the obstacles.');
+          $('#seekFx').classList.add('show');
+          if (playerPos.z < seekRoom.centerZ - seekRoom.length/2 + 1.5) {
+            run.seekActive = false;
+            $('#seekFx').classList.remove('show');
+            setMessage('You escaped Seek.', 2.4);
+            unlockAchievement('seekRun');
+          }
+        }
+      }
+
+      if (run.rushState) updateRush(dt, false);
+      if (run.ambushState) updateRush(dt, true);
+      if (run.haltActive) updateHalt(dt);
+
+      if (room.kind==='dark' && !run.lightOn && Math.random() < 0.002) maybeScreech();
+      if (run.voidCheckTimer == null) run.voidCheckTimer = 0;
+      run.voidCheckTimer += dt;
+      if (run.voidCheckTimer > 2) {
+        run.voidCheckTimer = 0;
+        if (run.room > 3 && playerPos.z > -(run.room-1)*ROOM_LEN + 8) {
+          damagePlayer(6,'Void','Keep moving. The hotel dislikes going back too far.');
+          setPlayerPos(0, run.crouching?1.05:1.6, -run.room*ROOM_LEN + 3);
+          glitchFx();
+        }
+      }
+    }
+
+    function scheduleRush(ambush=false) {
+      const delay = ambush ? 3.5 : 2.2;
+      setMessage(ambush ? 'Lights flicker violently...' : 'Something races through the halls...', delay);
+      run[ambush ? 'ambushState' : 'rushState'] = {time: -delay, passes: ambush ? 3 : 1, active:false};
+      if (ambush) run.events.ambushDone = true; else run.events.rushDone = true;
+    }
+    function updateRush(dt, ambush=false) {
+      const state = run[ambush ? 'ambushState' : 'rushState'];
+      if (!state) return;
+      state.time += dt;
+      if (state.time < 0) return;
+      if (!state.active) {
+        state.active = true;
+        jumpscare(ambush ? '◌' : '◉', .4);
+        beep(ambush ? 80 : 60, .28, 'sawtooth', .08);
+      }
+      if (state.time < .85) {
+        if (!run.hiding) {
+          if (hasItem('crucifix') && !state.usedCrucifix) {
+            state.usedCrucifix = true;
+            consumeItem('crucifix');
+            unlockAchievement('useCrucifix');
+            setMessage('The crucifix burns with light.', 2.2);
+            return endRushState(ambush);
+          }
+        }
+      }
+      if (state.time > 1.0) {
+        if (!run.hiding && !state.usedCrucifix) killPlayer(ambush ? 'Ambush' : 'Rush', 'Closets can save you from fast entities.');
+        state.passes--;
+        if (state.passes > 0) {
+          state.time = -1.4;
+          state.active = false;
+        } else endRushState(ambush);
+      }
+    }
+    function endRushState(ambush=false) {
+      run[ambush ? 'ambushState' : 'rushState'] = null;
+      if (run.hiding && Math.random() < .35 && ambush) damagePlayer(8,'Hide','Ambush made the closet shake violently.');
+    }
+
+    function startHaltEvent() {
+      if (run.events.haltDone) return;
+      run.events.haltDone = true;
+      run.haltActive = {timer:0, phase:0};
+      setMessage('TURN AROUND', 1.3);
+      jumpscare('↺', .35);
+    }
+    function updateHalt(dt) {
+      const h = run.haltActive;
+      if (!h) return;
+      h.timer += dt;
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      const facingBack = dir.z > 0;
+      if ((h.phase % 2 === 0 && !facingBack) || (h.phase % 2 === 1 && facingBack)) {
+        damagePlayer(dt*14, 'Halt', 'Turn around when Halt tells you to.');
+      }
+      if (h.timer > 2.2) {
+        h.timer = 0;
+        h.phase++;
+        setMessage(h.phase % 2 === 0 ? 'TURN AROUND' : 'KEEP GOING', 1.1);
+        if (h.phase > 3) { run.haltActive = null; setMessage('The pressure fades.', 1.6); }
+      }
+    }
+
+    function beginSeek() {
+      if (run.seekActive) return;
+      run.seekActive = true;
+      const room = run.rooms[70];
+      room.seekEye.position.z = room.centerZ + room.length/2 - 3;
+      setMessage('RUN!', 1.8);
+      jumpscare('👁', .45);
+      beep(150,.24,'square',.09);
+    }
+
+    function maybeScreech() {
+      if (run.entityCooldowns.screech > performance.now()) return;
+      run.entityCooldowns.screech = performance.now() + 9000;
+      setMessage('Psst...', 1.8);
+      if (!run.lightOn) {
+        setTimeout(() => {
+          if (!run || !gameActive) return;
+          jumpscare('😈', .32);
+          damagePlayer(18, 'Screech', 'Use a light in dark rooms to keep Screech away.');
+        }, 1400);
+      }
+    }
+
+    function rareEvent() {
+      const pick = ['Shadow','Jack','Glitch'][irng(0,2)];
+      if (pick==='Shadow') {
+        jumpscare('◉', .18);
+        setMessage('Shadow flickers and disappears.', 1.2);
+      } else if (pick==='Jack') {
+        jumpscare('🚪', .2);
+        setMessage('Jack slams the room with a sudden scare.', 1.4);
+      } else {
+        glitchFx();
+        setMessage('Glitch warps the hallway for a second.', 1.3);
+      }
+    }
+
+    function timothy() {
+      jumpscare('🕷', .22);
+      damagePlayer(5, 'Timothy', 'Tiny things can still hurt.');
+    }
+
+    function glitchFx() {
+      $('#hurt').classList.add('show');
+      setTimeout(()=>$('#hurt').classList.remove('show'), 110);
+      const p = controls.getObject().position;
+      setPlayerPos(clamp(p.x + rng(-1.2,1.2), -3.2,3.2), p.y, p.z - 2.2);
+      beep(200,.06,'square',.06);
+    }
+
+    function damagePlayer(amount, cause='Unknown', tip='') {
+      if (!run || run.jumpScareLock) return;
+      run.health = clamp(run.health - amount, 0, 100);
+      run.hurtTimer = .18;
+      $('#hurt').classList.add('show');
+      if (run.health <= 0) killPlayer(cause, tip || 'The hotel won this time.');
+    }
+
+    function killPlayer(cause='Unknown', tip='') {
+      if (!run || run.jumpScareLock) return;
+      run.jumpScareLock = true;
+      gameActive = false;
+      controls.unlock();
+      save.totalDeaths++;
+      unlockAchievement('firstDeath');
+      persistSave();
+      $('#deathTitle').textContent = 'You Died';
+      $('#deathBy').textContent = `Cause: ${cause}`;
+      $('#deathRoom').textContent = run.room;
+      $('#deathKnobs').textContent = run.knobsRun;
+      const mult = (1 + run.room/120).toFixed(1);
+      $('#deathMulti').textContent = 'x' + mult;
+      $('#deathHealth').textContent = Math.round(run.health);
+      $('#deathTip').textContent = tip || 'Listen closely and use the environment.';
+      $('#deathOverlay').classList.remove('hidden');
+      fadeOut();
+      setTimeout(()=>fadeIn(), 500);
+    }
+
+    function finishRun() {
+      gameActive = false;
+      controls.unlock();
+      unlockAchievement('reach100');
+      persistSave();
+      $('#endKnobs').textContent = save.permanentKnobs;
+      $('#endDeaths').textContent = save.totalDeaths;
+      $('#endSkin').textContent = save.currentSkin;
+      $('#endingOverlay').classList.remove('hidden');
+      fadeOut(); setTimeout(()=>fadeIn(), 500);
+    }
+
+    function updateHud() {
+      if (!run) return;
+      $('#roomLabel').textContent = run.room;
+      $('#healthLabel').textContent = Math.round(run.health);
+      $('#knobLabel').textContent = save.permanentKnobs;
+      $('#batteryLabel').textContent = Math.round(run.battery);
+      updateInventoryBar();
+      const gl = $('#guidingLight');
+      if (!save.settings.guidingHints) { gl.classList.add('hidden'); return; }
+      let tip = '';
+      if (run.room===1 && !run.tutorialKeyUsed) tip = 'Guiding Light: The key is on the table.';
+      else if (run.room===50 && run.libraryBooks<5) tip = `Guiding Light: ${5-run.libraryBooks} glowing book(s) remain.`;
+      else if (run.room===50 && !run.librarySolved) tip = 'Guiding Light: Read the paper, then enter the code.';
+      else if (run.room===100 && run.switchesDone < run.switchesTotal) tip = `Guiding Light: ${run.switchesTotal-run.switchesDone} switch(es) still need power.`;
+      else if (run.seekActive) tip = 'Guiding Light: Do not stop running.';
+      if (tip) { gl.textContent = tip; gl.classList.remove('hidden'); }
+      else gl.classList.add('hidden');
+    }
+
+    function updateEffects(dt) {
+      if (run.hurtTimer > 0) {
+        run.hurtTimer -= dt;
+        if (run.hurtTimer <= 0) $('#hurt').classList.remove('show');
+      }
+      if (run.currentMessage && run.messageTimer > 0) {
+        run.messageTimer -= dt;
+        if (run.messageTimer <= 0) $('#message').classList.add('hidden');
+      }
+    }
+
+    function updateGuidingLight(dt) {
+      if (!run || !save.settings.guidingHints) return;
+      let target = null;
+      if (run.room===1 && !run.tutorialKeyUsed) {
+        target = run.interactables.find(i=>i.item==='key')?.mesh;
+      } else if (run.room===50 && run.libraryBooks<5) {
+        target = run.interactables.find(i=>i.name==='Glowing Book' && i.mesh.visible)?.mesh;
+      } else if (run.room===100 && run.switchesDone < run.switchesTotal) {
+        target = run.interactables.find(i=>i.type==='switch' && !i.mesh.userData.used)?.mesh;
+      }
+      if (target) {
+        const p = target.getWorldPosition(new THREE.Vector3());
+        guideLight.position.copy(p).add(new THREE.Vector3(0,.8,0));
+        guideLight.intensity = 1.2;
+      } else {
+        guideLight.intensity = 0;
+      }
+    }
+
+    function unlockAchievement(id) {
+      if (save.achievements[id]) return;
+      save.achievements[id] = true;
+      persistSave();
+      buildAchievements();
+      showToast(`Achievement unlocked: ${ACHIEVEMENTS.find(a=>a.id===id)?.name || id}`);
+    }
+
+    function showPrompt(text) { const p = $('#prompt'); p.textContent = text; p.classList.remove('hidden'); }
+    function hidePrompt() { $('#prompt').classList.add('hidden'); }
+    function setMessage(text, seconds=2) { if (!run) return; run.currentMessage=text; run.messageTimer=seconds; $('#message').textContent=text; $('#message').classList.remove('hidden'); }
+    function showToast(text) { $('#message').textContent=text; $('#message').classList.remove('hidden'); clearTimeout(showToast._t); showToast._t=setTimeout(()=>$('#message').classList.add('hidden'), 1600); }
+
+    function jumpscare(symbol='◉', duration=.25) {
+      const j = $('#jumpscare');
+      j.querySelector('.face').textContent = symbol;
+      j.classList.add('show');
+      setTimeout(()=>j.classList.remove('show'), duration*1000);
+    }
+    function fadeOut(){ $('#fade').classList.add('show'); }
+    function fadeIn(){ setTimeout(()=>$('#fade').classList.remove('show'), 25); }
+
+    function beep(freq=440, dur=.1, type='sine', vol=.05) {
+      try {
+        const ac = beep.ac || (beep.ac = new (window.AudioContext || window.webkitAudioContext)());
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.value = 0;
+        g.gain.linearRampToValueAtTime(vol * save.settings.volume, ac.currentTime + .01);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+        o.connect(g).connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + dur);
+      } catch {}
+    }
+
+
+  </script>
+</body>
+</html>
